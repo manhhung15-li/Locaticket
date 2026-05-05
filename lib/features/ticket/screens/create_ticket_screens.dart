@@ -76,7 +76,9 @@ class _SmartTicketFormScreenState extends State<SmartTicketFormScreen> {
         }
       }
     } catch (e) {
-      if (mounted) Navigator.pop(context);
+      if (mounted) {
+        Navigator.pop(context);
+      }
     }
   }
 
@@ -91,9 +93,11 @@ class _SmartTicketFormScreenState extends State<SmartTicketFormScreen> {
         setState(() => _imageFile = File(pickedFile.path));
       }
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi chọn ảnh: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi chọn ảnh: $e')),
+        );
+      }
     }
   }
 
@@ -116,7 +120,9 @@ class _SmartTicketFormScreenState extends State<SmartTicketFormScreen> {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               onTap: () {
-                Navigator.pop(context);
+                if (mounted) {
+                  Navigator.pop(context);
+                }
                 _pickImage(ImageSource.camera);
               },
             ),
@@ -130,7 +136,9 @@ class _SmartTicketFormScreenState extends State<SmartTicketFormScreen> {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               onTap: () {
-                Navigator.pop(context);
+                if (mounted) {
+                  Navigator.pop(context);
+                }
                 _pickImage(ImageSource.gallery);
               },
             ),
@@ -143,12 +151,14 @@ class _SmartTicketFormScreenState extends State<SmartTicketFormScreen> {
   // --- HÀM GỌI AI ---
   void _goToAiWorkflow() {
     if (_descriptionController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng nhập mô tả sự cố.'),
-          backgroundColor: Colors.amber,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vui lòng nhập mô tả sự cố.'),
+            backgroundColor: Colors.amber,
+          ),
+        );
+      }
       return;
     }
 
@@ -413,7 +423,7 @@ class _AiProcessingScreenState extends State<AiProcessingScreen> {
 
       return historyText.toString();
     } catch (e) {
-      print('Lỗi khi lấy lịch sử: $e');
+      debugPrint('Lỗi khi lấy lịch sử: $e');
       return "Không thể truy xuất lịch sử thiết bị lúc này.";
     }
   }
@@ -422,7 +432,7 @@ class _AiProcessingScreenState extends State<AiProcessingScreen> {
   Future<void> _analyzeWithGemini() async {
     final apiKey = dotenv.env['GEMINI_API_KEY'];
     if (apiKey == null || apiKey.isEmpty) {
-      print('Lỗi: Chưa có API Key');
+      debugPrint('Lỗi: Chưa có API Key');
       return;
     }
 
@@ -495,7 +505,7 @@ class _AiProcessingScreenState extends State<AiProcessingScreen> {
         }
       }
     } catch (e) {
-      print('Lỗi gọi AI: $e');
+      debugPrint('Lỗi gọi AI: $e');
       if (mounted) {
         Navigator.pushReplacement(
           context,
@@ -642,7 +652,9 @@ class _AiConfirmationScreenState extends State<AiConfirmationScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -745,7 +757,7 @@ class _AiConfirmationScreenState extends State<AiConfirmationScreen> {
                         ),
                         const SizedBox(height: 8),
                         DropdownButtonFormField<String>(
-                          value: _finalPriority,
+                          initialValue: _finalPriority,
                           decoration: InputDecoration(
                             filled: true,
                             fillColor: const Color(0xFFF9FAFB),
@@ -801,8 +813,9 @@ class _AiConfirmationScreenState extends State<AiConfirmationScreen> {
                             ),
                           ],
                           onChanged: (val) {
-                            if (val != null)
+                            if (val != null) {
                               setState(() => _finalPriority = val);
+                            }
                           },
                         ),
                       ],

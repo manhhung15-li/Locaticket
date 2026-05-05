@@ -48,7 +48,9 @@ class _AssetManagementScreenState extends State<AssetManagementScreen> {
       ),
     );
 
-    if (confirm != true) return;
+    if (confirm != true) {
+      return;
+    }
 
     try {
       await supabase.from('assets').delete().eq('id', assetId);
@@ -62,9 +64,11 @@ class _AssetManagementScreenState extends State<AssetManagementScreen> {
         Navigator.pop(context);
       }
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi khi xóa: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi khi xóa: $e')),
+        );
+      }
     }
   }
 
@@ -237,8 +241,9 @@ class _AssetManagementScreenState extends State<AssetManagementScreen> {
       body: StreamBuilder<List<Map<String, dynamic>>>(
         stream: supabase.from('assets').stream(primaryKey: ['id']),
         builder: (context, snapshot) {
-          if (!snapshot.hasData)
+          if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
+          }
 
           var assets = snapshot.data!;
 
@@ -314,13 +319,14 @@ class _AssetManagementScreenState extends State<AssetManagementScreen> {
 
                           String rawName = asset['name'] ?? '';
                           String cleanName = rawName;
-                          if (rawName.startsWith('[')) {
-                            int closeIdx = rawName.indexOf(']');
-                            if (closeIdx != -1)
-                              cleanName = rawName
-                                  .substring(closeIdx + 1)
-                                  .trim();
-                          }
+                                      if (rawName.startsWith('[')) {
+                                        int closeIdx = rawName.indexOf(']');
+                                        if (closeIdx != -1) {
+                                          cleanName = rawName
+                                              .substring(closeIdx + 1)
+                                              .trim();
+                                        }
+                                      }
 
                           return Card(
                             margin: const EdgeInsets.only(bottom: 12),

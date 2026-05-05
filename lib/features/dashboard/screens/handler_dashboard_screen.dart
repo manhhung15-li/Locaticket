@@ -51,9 +51,15 @@ class _HandlerDashboardScreenState extends State<HandlerDashboardScreen> {
 
         // Dịch Role sang tiếng Việt
         String roleVi = 'Kỹ thuật viên';
-        if (roleDb == 'ADMIN') roleVi = 'Quản trị viên';
-        if (roleDb == 'MANAGER') roleVi = 'Quản lý';
-        if (roleDb == 'STAFF') roleVi = 'Nhân viên';
+        if (roleDb == 'ADMIN') {
+          roleVi = 'Quản trị viên';
+        }
+        if (roleDb == 'MANAGER') {
+          roleVi = 'Quản lý';
+        }
+        if (roleDb == 'STAFF') {
+          roleVi = 'Nhân viên';
+        }
 
         setState(() {
           _userName = profileRes['full_name'] ?? 'Kỹ thuật viên';
@@ -101,9 +107,15 @@ class _HandlerDashboardScreenState extends State<HandlerDashboardScreen> {
 
           // 2. Logic tính toán trọng số ưu tiên để sắp xếp
           int getPriorityWeight(String p) {
-            if (p == 'URGENT') return 4;
-            if (p == 'HIGH') return 3;
-            if (p == 'MEDIUM') return 2;
+            if (p == 'URGENT') {
+              return 4;
+            }
+            if (p == 'HIGH') {
+              return 3;
+            }
+            if (p == 'MEDIUM') {
+              return 2;
+            }
             return 1; // LOW
           }
 
@@ -151,6 +163,7 @@ class _HandlerDashboardScreenState extends State<HandlerDashboardScreen> {
           .update({'status': newStatus})
           .eq('id', ticketId);
       if (newStatus == 'CLOSED') {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Đã hoàn thành công việc!'),
@@ -159,9 +172,11 @@ class _HandlerDashboardScreenState extends State<HandlerDashboardScreen> {
         );
       }
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+      }
     }
   }
 
@@ -250,9 +265,7 @@ class _HandlerDashboardScreenState extends State<HandlerDashboardScreen> {
                         ),
                       )
                     else
-                      ..._assignedTickets
-                          .map((ticket) => _buildTaskCard(ticket))
-                          .toList(),
+                      ..._assignedTickets.map((ticket) => _buildTaskCard(ticket)),
 
                     const SizedBox(height: 40),
                   ],
@@ -288,10 +301,8 @@ class _HandlerDashboardScreenState extends State<HandlerDashboardScreen> {
         boxShadow: [
           BoxShadow(
             color: hasUrgent
-                ? const Color(0xFFEF4444).withOpacity(
-                    0.4,
-                  ) // Tỏa hào quang đỏ nếu có việc gấp
-                : const Color(0xFF1D4ED8).withOpacity(0.3),
+                ? const Color(0xFFEF4444).withAlpha((0.4*255).round()) // Tỏa hào quang đỏ nếu có việc gấp
+                : const Color(0xFF1D4ED8).withAlpha((0.3*255).round()),
             blurRadius: hasUrgent ? 25 : 20,
             offset: const Offset(0, 10),
           ),
@@ -308,7 +319,7 @@ class _HandlerDashboardScreenState extends State<HandlerDashboardScreen> {
                 decoration: BoxDecoration(
                   color: hasUrgent
                       ? const Color(0xFFEF4444)
-                      : Colors.white.withOpacity(0.2), // Icon đỏ báo động
+                      : Colors.white.withAlpha((0.2*255).round()), // Icon đỏ báo động
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
@@ -338,7 +349,7 @@ class _HandlerDashboardScreenState extends State<HandlerDashboardScreen> {
                 ? 'Sự cố khẩn cấp đang chờ!'
                 : 'Không có việc ưu tiên cao',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.8),
+              color: Colors.white.withAlpha((0.8*255).round()),
               fontSize: 14,
             ),
           ),
@@ -358,20 +369,22 @@ class _HandlerDashboardScreenState extends State<HandlerDashboardScreen> {
                           TicketDetailScreen(ticket: firstUrgentTicket!),
                     ),
                   );
-                } else {
-                  // KHÔNG CÓ VIỆC GẤP: Cập nhật lại danh sách hoặc hiển thị thông báo
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Hệ thống đang hoạt động ổn định!'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                }
+                  } else {
+                    // KHÔNG CÓ VIỆC GẤP: Cập nhật lại danh sách hoặc hiển thị thông báo
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Hệ thống đang hoạt động ổn định!'),
+                          backgroundColor: Colors.green,
+                        ),
+                      );
+                    }
+                  }
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: hasUrgent
                     ? Colors.white
-                    : Colors.white.withOpacity(0.15),
+                    : Colors.white.withAlpha((0.15*255).round()),
                 foregroundColor: hasUrgent
                     ? const Color(0xFFEF4444)
                     : Colors.white,
@@ -442,7 +455,7 @@ class _HandlerDashboardScreenState extends State<HandlerDashboardScreen> {
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.03),
+              color: Colors.black.withAlpha((0.03*255).round()),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -489,7 +502,7 @@ class _HandlerDashboardScreenState extends State<HandlerDashboardScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: priorityColor.withOpacity(0.1),
+                    color: priorityColor.withAlpha((0.1*255).round()),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(

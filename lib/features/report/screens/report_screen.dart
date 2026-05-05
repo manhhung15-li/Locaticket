@@ -39,8 +39,32 @@ class _ReportScreenState extends State<ReportScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final ticketsData = await supabase.from('tickets').select();
-      final assetsData = await supabase.from('assets').select('id, name');
+      // 1. LẤY WORKSPACE_ID CỦA USER HIỆN TẠI
+      final userId = supabase.auth.currentUser!.id;
+      final profileData = await supabase
+          .from('profiles')
+          .select('workspace_id')
+          .eq('id', userId)
+          .maybeSingle();
+
+      final currentWorkspaceId = profileData?['workspace_id'];
+
+      // Bảo vệ: Nếu chưa có công ty, trả về 0 luôn
+      if (currentWorkspaceId == null) {
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
+
+      // 2. TẢI DỮ LIỆU NHƯNG PHẢI GẮN BỘ LỌC .eq('workspace_id', ...)
+      final ticketsData = await supabase
+          .from('tickets')
+          .select()
+          .eq('workspace_id', currentWorkspaceId); // Bắt buộc lọc theo công ty
+
+      final assetsData = await supabase
+          .from('assets')
+          .select('id, name')
+          .eq('workspace_id', currentWorkspaceId); // Bắt buộc lọc theo công ty
 
       Map<String, String> assetCategoryMap = {};
       Set<String> validCategories = {};
@@ -107,7 +131,7 @@ class _ReportScreenState extends State<ReportScreen> {
         _slaText = 'Chưa có dữ liệu';
       }
 
-      // 🌟 KHỞI TẠO DANH MỤC VỚI SỐ 0 TRƯỚC ĐỂ KHÔNG BỎ SÓT THIẾT BỊ NÀO
+      // Khởi tạo danh mục với số 0
       Map<String, int> rawCategories = {};
       for (String cat in validCategories) {
         String displayCat =
@@ -115,7 +139,6 @@ class _ReportScreenState extends State<ReportScreen> {
         rawCategories[displayCat] = 0;
       }
 
-      // SAU ĐÓ MỚI ĐẾM VÉ CỘNG DỒN VÀO
       for (var t in filteredTickets) {
         String catName = 'Chưa rõ';
 
@@ -136,15 +159,16 @@ class _ReportScreenState extends State<ReportScreen> {
 
         if (catName == 'Chưa rõ') {
           String titleLower = (t['title'] ?? '').toString().toLowerCase();
-          if (titleLower.contains('wifi') || titleLower.contains('mạng'))
+          if (titleLower.contains('wifi') || titleLower.contains('mạng')) {
             catName = 'WIFI';
-          else if (titleLower.contains('lạnh') ||
-              titleLower.contains('điều hòa'))
+          } else if (titleLower.contains('lạnh') ||
+              titleLower.contains('điều hòa')) {
             catName = 'MÁY LẠNH';
-          else if (titleLower.contains('in'))
+          } else if (titleLower.contains('in')) {
             catName = 'MÁY IN';
-          else if (titleLower.contains('nước'))
+          } else if (titleLower.contains('nước')) {
             catName = 'NƯỚC';
+          }
         }
 
         String displayCat = catName == 'Chưa rõ'
@@ -154,7 +178,6 @@ class _ReportScreenState extends State<ReportScreen> {
         rawCategories[displayCat] = (rawCategories[displayCat] ?? 0) + 1;
       }
 
-      // 🌟 CHIA DANH SÁCH: Lấy Top 5 (gom Khác nếu > 5)
       var sortedCats = rawCategories.entries.toList()
         ..sort((a, b) => b.value.compareTo(a.value));
 
@@ -163,7 +186,6 @@ class _ReportScreenState extends State<ReportScreen> {
       List<MapEntry<String, int>> finalChartData = [];
       int otherCount = 0;
 
-      // Tách 'Chưa rõ' ra riêng để gom xuống cuối cùng
       int chuaRoIndex = sortedCats.indexWhere((e) => e.key == 'Chưa rõ');
       if (chuaRoIndex != -1) {
         otherCount += sortedCats[chuaRoIndex].value;
@@ -194,7 +216,9 @@ class _ReportScreenState extends State<ReportScreen> {
       debugPrint('Lỗi tải báo cáo: $e');
     }
 
-    if (mounted) setState(() => _isLoading = false);
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
   }
 
   void _showAllCategories() {
@@ -318,11 +342,15 @@ class _ReportScreenState extends State<ReportScreen> {
               Icons.file_download_outlined,
               color: Color(0xFF2563EB),
             ),
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Tính năng xuất Excel đang phát triển.'),
-              ),
-            ),
+            onPressed: () {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Tính năng xuất Excel đang phát triển.'),
+                  ),
+                );
+              }
+            },
           ),
         ],
       ),
@@ -398,7 +426,9 @@ class _ReportScreenState extends State<ReportScreen> {
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF2563EB).withOpacity(0.3),
+                            color: const Color(
+                              0xFF2563EB,
+                            ).withAlpha((0.3 * 255).round()),
                             blurRadius: 12,
                             offset: const Offset(0, 4),
                           ),
@@ -413,7 +443,7 @@ class _ReportScreenState extends State<ReportScreen> {
                           Container(
                             width: 1,
                             height: 40,
-                            color: Colors.white.withOpacity(0.3),
+                            color: Colors.white.withAlpha((0.3 * 255).round()),
                           ),
                           _buildSummaryItem(
                             'Đã giải quyết',
@@ -422,7 +452,7 @@ class _ReportScreenState extends State<ReportScreen> {
                           Container(
                             width: 1,
                             height: 40,
-                            color: Colors.white.withOpacity(0.3),
+                            color: Colors.white.withAlpha((0.3 * 255).round()),
                           ),
                           _buildSummaryItem('Tỷ lệ', '$_resolutionRate%'),
                         ],
@@ -609,7 +639,7 @@ class _ReportScreenState extends State<ReportScreen> {
             label,
             style: TextStyle(
               fontSize: 12,
-              color: Colors.white.withOpacity(0.8),
+              color: Colors.white.withAlpha((0.8 * 255).round()),
               fontWeight: FontWeight.w500,
             ),
           ),

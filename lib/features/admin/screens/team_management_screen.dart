@@ -20,7 +20,10 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
     try {
       await supabase
           .from('profiles')
-          .update({'role': newRole})
+          .update({
+            'role': newRole,
+            'is_active': true, // Bật active khi được cấp quyền
+          })
           .eq('id', userId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -31,9 +34,11 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
         );
       }
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi: $e')),
+        );
+      }
     }
   }
 
@@ -115,7 +120,9 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
           ? const Icon(Icons.check_circle, color: Color(0xFF2563EB))
           : null,
       onTap: () {
-        Navigator.pop(context);
+        if (mounted) {
+          Navigator.pop(context);
+        }
         if (!isSelected) _changeUserRole(userId, roleCode, userName);
       },
     );
@@ -147,8 +154,9 @@ class _TeamManagementScreenState extends State<TeamManagementScreen> {
         body: StreamBuilder<List<Map<String, dynamic>>>(
           stream: supabase.from('profiles').stream(primaryKey: ['id']),
           builder: (context, snapshot) {
-            if (!snapshot.hasData)
+            if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
+            }
 
             final profiles = snapshot.data!;
             final pendingUsers = profiles

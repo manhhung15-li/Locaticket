@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'register_screen.dart';
+import 'forgot_password_screen.dart';
 import '../../main/screens/main_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -22,9 +23,11 @@ class _LoginScreenState extends State<LoginScreen> {
     final password = _passwordController.text.trim();
 
     if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng nhập email và mật khẩu!')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Vui lòng nhập email và mật khẩu!')),
+        );
+      }
       return;
     }
 
@@ -57,7 +60,9 @@ class _LoginScreenState extends State<LoginScreen> {
         final role = profile?['role'];
 
         // Tắt vòng xoay tải dữ liệu
-        if (mounted) Navigator.pop(context);
+        if (mounted) {
+          Navigator.pop(context);
+        }
 
         // 4. NẾU LÀ USER (CHƯA ĐƯỢC DUYỆT) -> HIỆN DIALOG CHẶN CỬA
         if (role == 'USER') {
@@ -86,15 +91,19 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       }
     } on AuthException {
-      Navigator.pop(context); // Tắt Loading
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Sai email hoặc mật khẩu!')));
+      if (mounted) {
+        Navigator.pop(context); // Tắt Loading
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sai email hoặc mật khẩu!')),
+        );
+      }
     } catch (e) {
-      Navigator.pop(context); // Tắt Loading
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi hệ thống: $e')));
+      if (mounted) {
+        Navigator.pop(context); // Tắt Loading
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi hệ thống: $e')),
+        );
+      }
     }
   }
 
@@ -234,7 +243,14 @@ class _LoginScreenState extends State<LoginScreen> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: () {},
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ForgotPasswordScreen(),
+                      ),
+                    );
+                  },
                   child: const Text(
                     'Quên mật khẩu?',
                     style: TextStyle(

@@ -77,7 +77,7 @@ class _PerformanceDetailScreenState extends State<PerformanceDetailScreen> {
         backgroundColor: Colors.white,
         iconTheme: const IconThemeData(color: Colors.black),
         title: const Text(
-          'Phân tích Hiệu suất',
+          'Chi tiết hiệu suất',
           style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
         elevation: 0,
@@ -405,9 +405,9 @@ class _PerformanceDetailScreenState extends State<PerformanceDetailScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withAlpha((0.1 * 255).round()),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withAlpha((0.3 * 255).round())),
       ),
       child: Column(
         children: [
@@ -427,7 +427,7 @@ class _PerformanceDetailScreenState extends State<PerformanceDetailScreen> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: color.withOpacity(0.8),
+              color: color.withAlpha((0.8 * 255).round()),
             ),
           ),
         ],

@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:locaticket/services/workspace_service.dart'; // THÊM IMPORT NÀY
 import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  // THÊM 2 BIẾN NÀY ĐỂ NHẬN DỮ LIỆU TỪ LỜI MỜI EMAIL
+  final String? prefilledEmail;
+  final String? pendingToken;
+
+  const RegisterScreen({super.key, this.prefilledEmail, this.pendingToken});
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -17,51 +22,65 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _inviteCodeController = TextEditingController();
 
+  @override
+  void initState() {
+    super.initState();
+    // Tự động điền email nếu được chuyển sang từ lời mời
+    if (widget.prefilledEmail != null) {
+      _emailController.text = widget.prefilledEmail!;
+    }
+  }
+
   Future<void> _submitRegistration() async {
     final name = _fullNameController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
     final inviteCode = _inviteCodeController.text.trim();
 
-    // 1. Kiểm tra xem user nhập thiếu
+    // 1. Kiểm tra xem user nhập thiếu (Bỏ qua Invite Code nếu có Token)
     if (name.isEmpty ||
         email.isEmpty ||
         password.isEmpty ||
-        inviteCode.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng điền đầy đủ thông tin!')),
-      );
+        (widget.pendingToken == null && inviteCode.isEmpty)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Vui lòng điền đầy đủ thông tin!')),
+        );
+      }
       return;
     }
 
     try {
-      // Hiện vòng xoay tải dữ liệu (Loading)
       showDialog(
         context: context,
-        barrierDismissible: false, // Không cho bấm ra ngoài để tắt
+        barrierDismissible: false,
         builder: (context) => const Center(child: CircularProgressIndicator()),
       );
 
       final supabase = Supabase.instance.client;
+      String? targetWorkspaceId;
 
-      // 2. Kiểm tra Mã mời (Invite Code) có tồn tại trong DB không
-      final workspaceResponse = await supabase
-          .from('workspaces')
-          .select('id')
-          .eq('invite_code', inviteCode)
-          .maybeSingle();
+      // 2. Nếu đăng ký chay (Không có token), phải kiểm tra mã mời
+      if (widget.pendingToken == null) {
+        final workspaceResponse = await supabase
+            .from('workspaces')
+            .select('id')
+            .eq('invite_code', inviteCode)
+            .maybeSingle();
 
-      if (workspaceResponse == null) {
-        Navigator.pop(context); // Tắt vòng xoay Loading
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Mã mời không đúng hoặc công ty không tồn tại!'),
-          ),
-        );
-        return; // Dừng lại, không cho đăng ký
+        if (workspaceResponse == null) {
+          if (mounted) {
+            Navigator.pop(context); // Tắt Loading
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Mã mời không đúng hoặc công ty không tồn tại!'),
+              ),
+            );
+          }
+          return;
+        }
+        targetWorkspaceId = workspaceResponse['id'];
       }
-
-      final workspaceId = workspaceResponse['id'];
 
       // 3. Gọi Supabase Auth để tạo tài khoản
       final authResponse = await supabase.auth.signUp(
@@ -70,36 +89,68 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
 
       final user = authResponse.user;
+
       if (user != null) {
-        // 4. Đăng ký Auth xong, lưu tiếp thông tin vào bảng Profiles
+        // 4. Tạo profile tạm thời
+        // (Nếu có pendingToken, cứ để workspace_id là null, lát hàm Accept sẽ lo việc điền)
         await supabase.from('profiles').insert({
           'id': user.id,
-          'workspace_id': workspaceId,
+          'workspace_id': targetWorkspaceId,
           'full_name': name,
-          'role':
-              'USER', // Mặc định người mới đăng ký sẽ có role là USER, chờ Admin duyệt
-          'is_active': false, // Trạng thái chờ Admin duyệt
+          'role': 'USER',
+          'is_active': false,
         });
 
-        Navigator.pop(context); // Tắt vòng xoay Loading
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đăng ký thành công! Đang chờ quản trị viên duyệt.'),
-          ),
-        );
+        // 5. XỬ LÝ ĐẶC BIỆT KHI CÓ TOKEN TỪ EMAIL
+        if (widget.pendingToken != null) {
+          // Tự động gọi hàm chấp nhận lời mời để thăng cấp thành Admin luôn
+          await WorkspaceService.acceptInvitation(token: widget.pendingToken!);
 
-        // Todo: Chuyển hướng sang màn hình Đăng nhập sau khi tạo tài khoản xong
+          if (mounted) {
+            Navigator.pop(context); // Tắt loading
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('✓ Thiết lập thành công! Đang vào hệ thống...'),
+                backgroundColor: Colors.green,
+              ),
+            );
+            // Vào thẳng Dashboard!
+            Navigator.pushReplacementNamed(context, '/home');
+          }
+        }
+        // ĐĂNG KÝ BÌNH THƯỜNG (CHỜ DUYỆT)
+        else {
+          if (mounted) {
+            Navigator.pop(context); // Tắt loading
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Đăng ký thành công! Đang chờ quản trị viên duyệt.',
+                ),
+              ),
+            );
+            // Đăng ký chay thì chuyển sang Login
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (context) => const LoginScreen()),
+            );
+          }
+        }
       }
     } on AuthException catch (e) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi đăng ký: ${e.message}')));
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lỗi đăng ký: ${e.message}')));
+      }
     } catch (e) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi hệ thống: $e')));
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lỗi hệ thống: $e')));
+      }
     }
   }
 
@@ -114,6 +165,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Nếu có token -> Nghĩa là đi từ Email sang
+    final bool isFromEmailInvite = widget.pendingToken != null;
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -136,18 +190,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Tham gia LocaTicket',
-                style: TextStyle(
+              Text(
+                isFromEmailInvite ? 'Hoàn tất hồ sơ' : 'Tham gia LocaTicket',
+                style: const TextStyle(
                   fontSize: 36,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF191F26),
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Tạo tài khoản để quản lý sự cố hiệu quả.',
-                style: TextStyle(fontSize: 16, color: Color(0xFF6A7785)),
+              Text(
+                isFromEmailInvite
+                    ? 'Tạo mật khẩu để bảo vệ tài khoản quản trị của bạn.'
+                    : 'Tạo tài khoản để quản lý sự cố hiệu quả.',
+                style: const TextStyle(fontSize: 16, color: Color(0xFF6A7785)),
               ),
               const SizedBox(height: 40),
 
@@ -165,6 +221,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 controller: _emailController,
                 hintText: 'name@company.com',
                 keyboardType: TextInputType.emailAddress,
+                readOnly:
+                    isFromEmailInvite, // KHÓA KHÔNG CHO ĐỔI EMAIL NẾU ĐƯỢC MỜI
+                fillColor: isFromEmailInvite
+                    ? Colors.grey[200]
+                    : const Color(0xFFF9FAFB),
               ),
               const SizedBox(height: 24),
 
@@ -179,24 +240,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     _obscurePassword ? Icons.visibility_off : Icons.visibility,
                     color: const Color(0xFF6A7785),
                   ),
-                  onPressed: () {
-                    setState(() {
-                      _obscurePassword = !_obscurePassword;
-                    });
-                  },
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
                 ),
               ),
               const SizedBox(height: 24),
 
-              _buildInviteCodeField(),
-              const SizedBox(height: 16),
-              _buildNoteText(),
+              // CHỈ HIỆN MÃ MỜI NẾU KHÔNG CÓ TOKEN TỪ EMAIL
+              if (!isFromEmailInvite) ...[
+                _buildInviteCodeField(),
+                const SizedBox(height: 16),
+                _buildNoteText(),
+                const SizedBox(height: 48),
+              ] else
+                const SizedBox(height: 24), // Đẩy nút đăng ký lên trên một chút
+
+              _buildSubmitButton(isFromEmailInvite),
               const SizedBox(height: 48),
 
-              _buildSubmitButton(),
-              const SizedBox(height: 48),
-
-              _buildLoginLink(),
+              // Nếu từ email sang thì không cần nút "Đã có tài khoản"
+              if (!isFromEmailInvite) _buildLoginLink(),
             ],
           ),
         ),
@@ -216,17 +279,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
     bool obscureText = false,
     TextInputType keyboardType = TextInputType.text,
     Widget? suffixIcon,
+    bool readOnly = false,
+    Color? fillColor,
   }) {
     return TextFormField(
       controller: controller,
       obscureText: obscureText,
       keyboardType: keyboardType,
-      style: const TextStyle(fontSize: 18, color: Color(0xFF191F26)),
+      readOnly: readOnly,
+      style: TextStyle(
+        fontSize: 18,
+        color: readOnly ? Colors.grey[600] : const Color(0xFF191F26),
+      ),
       decoration: InputDecoration(
         hintText: hintText,
         hintStyle: const TextStyle(color: Color(0xFF9EA7B1), fontSize: 18),
         filled: true,
-        fillColor: const Color(0xFFF9FAFB),
+        fillColor: fillColor ?? const Color(0xFFF9FAFB),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 20,
           vertical: 18,
@@ -304,7 +373,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _buildSubmitButton() {
+  Widget _buildSubmitButton(bool isFromEmail) {
     return FilledButton(
       onPressed: _submitRegistration,
       style: FilledButton.styleFrom(
@@ -314,13 +383,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: const [
+        children: [
           Text(
-            'Đăng ký',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            isFromEmail ? 'Lưu & Truy cập' : 'Đăng ký',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
-          SizedBox(width: 10),
-          Icon(Icons.arrow_forward_rounded, size: 22),
+          const SizedBox(width: 10),
+          const Icon(Icons.arrow_forward_rounded, size: 22),
         ],
       ),
     );
@@ -336,7 +405,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         GestureDetector(
           onTap: () {
-            // Hiệu ứng trượt mượt mà sang phải khi về trang Đăng nhập
             Navigator.pushReplacement(
               context,
               PageRouteBuilder(
@@ -344,10 +412,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const LoginScreen(),
                 transitionsBuilder:
                     (context, animation, secondaryAnimation, child) {
-                      const begin = Offset(
-                        -1.0,
-                        0.0,
-                      ); // Trượt từ trái sang phải
+                      const begin = Offset(-1.0, 0.0);
                       const end = Offset.zero;
                       const curve = Curves.easeInOut;
                       var tween = Tween(

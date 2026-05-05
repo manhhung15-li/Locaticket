@@ -16,7 +16,9 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
   // Hàm chuyển sang trang tạo phiếu
   void _goToCreateTicket(String code) {
     final normalizedCode = code.trim();
-    if (normalizedCode.isEmpty || _isNavigating) return;
+    if (normalizedCode.isEmpty || _isNavigating) {
+      return;
+    }
     _isNavigating = true;
 
     // TẠM DỪNG CAMERA KHI CHUYỂN TRANG
@@ -52,13 +54,17 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
             onPressed: () {
               final manualCode = _manualCodeController.text.trim();
               if (manualCode.isNotEmpty) {
-                Navigator.pop(context); // Đóng hộp thoại sau khi nhập mã
+                if (mounted) {
+                  Navigator.pop(context); // Đóng hộp thoại sau khi nhập mã
+                }
                 _manualCodeController.clear();
                 _goToCreateTicket(manualCode);
               } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Vui lòng nhập mã thiết bị')),
-                );
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Vui lòng nhập mã thiết bị')),
+                  );
+                }
               }
             },
             child: const Text('Tiếp tục'),

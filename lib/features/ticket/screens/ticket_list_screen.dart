@@ -46,59 +46,82 @@ class _TicketListScreenState extends State<TicketListScreen> {
     final userId = supabase.auth.currentUser!.id;
 
     try {
-      final profilesData = await supabase
-          .from('profiles')
-          .select('id, full_name');
-      for (var p in profilesData) {
-        _userMap[p['id']] = p['full_name'] ?? 'Vô danh';
-      }
-
+      // 1. LẤY ROLE VÀ WORKSPACE_ID CỦA USER TRƯỚC
       final profileData = await supabase
           .from('profiles')
-          .select('role')
+          .select('role, workspace_id') // Phải gọi workspace_id ra
           .eq('id', userId)
           .maybeSingle();
+
+      final currentWorkspaceId = profileData?['workspace_id'];
+
       if (mounted) {
         setState(() {
           _userRole = profileData?['role']?.toString().toUpperCase() ?? 'STAFF';
           _isLoadingRole = false;
         });
       }
+
+      // Bảo vệ: Nếu user chưa có công ty, dừng tải dữ liệu luôn
+      if (currentWorkspaceId == null) {
+        if (mounted) setState(() => _isLoadingTickets = false);
+        return;
+      }
+
+      // 2. TẢI DANH SÁCH TÊN NHÂN VIÊN (CHỈ CỦA CÔNG TY NÀY)
+      final profilesData = await supabase
+          .from('profiles')
+          .select('id, full_name')
+          .eq('workspace_id', currentWorkspaceId); // Thêm dòng lọc này
+
+      for (var p in profilesData) {
+        _userMap[p['id']] = p['full_name'] ?? 'Vô danh';
+      }
+
+      // 3. LẮNG NGHE STREAM TICKETS VỚI BỘ LỌC CÔNG TY
+      _ticketStream = supabase
+          .from('tickets')
+          .stream(primaryKey: ['id'])
+          .eq('workspace_id', currentWorkspaceId) // LỌC REAL-TIME NGAY ĐÂY!
+          .listen((data) {
+            if (!mounted) return;
+
+            final filteredData = data.where((ticket) {
+              // KHÔNG HIỂN THỊ CÁC PHIẾU ĐÃ HOÀN THÀNH (CLOSED) Ở ĐÂY
+              if (ticket['status'] == 'CLOSED') return false;
+
+              // Lọc theo Role
+              if (_userRole == 'STAFF' && ticket['created_by'] != userId) {
+                return false;
+              }
+              if (_userRole == 'HANDLER' && ticket['handler_id'] != userId) {
+                return false;
+              }
+
+              return true;
+            }).toList();
+
+            // Sắp xếp mới nhất lên đầu
+            filteredData.sort((a, b) {
+              final dateA = a['created_at'] ?? '';
+              final dateB = b['created_at'] ?? '';
+              return dateB.compareTo(dateA);
+            });
+
+            setState(() {
+              _allTickets = filteredData;
+              _isLoadingTickets = false;
+            });
+          });
     } catch (e) {
       debugPrint('Lỗi tải dữ liệu ban đầu: $e');
-      if (mounted) setState(() => _isLoadingRole = false);
+      if (mounted) {
+        setState(() {
+          _isLoadingRole = false;
+          _isLoadingTickets = false;
+        });
+      }
     }
-
-    _ticketStream = supabase.from('tickets').stream(primaryKey: ['id']).listen((
-      data,
-    ) {
-      if (!mounted) return;
-
-      final filteredData = data.where((ticket) {
-        // 🌟 CHẶN TỪ GỐC: KHÔNG HIỂN THỊ CÁC PHIẾU ĐÃ HOÀN THÀNH (CLOSED) Ở ĐÂY
-        if (ticket['status'] == 'CLOSED') return false;
-
-        // Lọc theo Role
-        if (_userRole == 'STAFF' && ticket['created_by'] != userId)
-          return false;
-        if (_userRole == 'HANDLER' && ticket['handler_id'] != userId)
-          return false;
-
-        return true;
-      }).toList();
-
-      // Sắp xếp mới nhất lên đầu
-      filteredData.sort((a, b) {
-        final dateA = a['created_at'] ?? '';
-        final dateB = b['created_at'] ?? '';
-        return dateB.compareTo(dateA);
-      });
-
-      setState(() {
-        _allTickets = filteredData;
-        _isLoadingTickets = false;
-      });
-    });
   }
 
   // --- CÁC HÀM TIỆN ÍCH GIAO DIỆN ---
@@ -115,25 +138,41 @@ class _TicketListScreenState extends State<TicketListScreen> {
 
   IconData _getIconForTicket(String title) {
     final lowerTitle = title.toLowerCase();
-    if (lowerTitle.contains('wifi') || lowerTitle.contains('mạng'))
+    if (lowerTitle.contains('wifi') || lowerTitle.contains('mạng')) {
       return Icons.wifi_rounded;
-    if (lowerTitle.contains('in') || lowerTitle.contains('print'))
+    }
+    if (lowerTitle.contains('in') || lowerTitle.contains('print')) {
       return Icons.print_rounded;
-    if (lowerTitle.contains('lạnh') || lowerTitle.contains('điều hòa'))
+    }
+    if (lowerTitle.contains('lạnh') || lowerTitle.contains('điều hòa')) {
       return Icons.ac_unit_rounded;
-    if (lowerTitle.contains('thang máy')) return Icons.elevator_rounded;
-    if (lowerTitle.contains('nước') || lowerTitle.contains('rò rỉ'))
+    }
+    if (lowerTitle.contains('thang máy')) {
+      return Icons.elevator_rounded;
+    }
+    if (lowerTitle.contains('nước') || lowerTitle.contains('rò rỉ')) {
       return Icons.plumbing_rounded;
+    }
     return Icons.build_rounded;
   }
 
   Color _getIconColor(String title) {
     final lowerTitle = title.toLowerCase();
-    if (lowerTitle.contains('wifi')) return const Color(0xFFF97316);
-    if (lowerTitle.contains('in')) return const Color(0xFF10B981);
-    if (lowerTitle.contains('lạnh')) return const Color(0xFF3B82F6);
-    if (lowerTitle.contains('thang máy')) return const Color(0xFF6B7280);
-    if (lowerTitle.contains('nước')) return const Color(0xFFEF4444);
+    if (lowerTitle.contains('wifi')) {
+      return const Color(0xFFF97316);
+    }
+    if (lowerTitle.contains('in')) {
+      return const Color(0xFF10B981);
+    }
+    if (lowerTitle.contains('lạnh')) {
+      return const Color(0xFF3B82F6);
+    }
+    if (lowerTitle.contains('thang máy')) {
+      return const Color(0xFF6B7280);
+    }
+    if (lowerTitle.contains('nước')) {
+      return const Color(0xFFEF4444);
+    }
     return const Color(0xFF8B5CF6);
   }
 
@@ -148,15 +187,21 @@ class _TicketListScreenState extends State<TicketListScreen> {
       if (_searchQuery.isNotEmpty) {
         final title = (t['title'] ?? '').toString().toLowerCase();
         final code = t['id'].toString().toLowerCase();
-        if (!title.contains(_searchQuery) && !code.contains(_searchQuery))
+        if (!title.contains(_searchQuery) && !code.contains(_searchQuery)) {
           return false;
+        }
       }
       if (_selectedFilter != 'Tất cả') {
         final status = t['status'] ?? 'OPEN';
-        if (_selectedFilter == 'Mở' && status != 'OPEN') return false;
-        if (_selectedFilter == 'Chờ' && status != 'PENDING') return false;
-        if (_selectedFilter == 'Đang sửa' && status != 'IN_PROGRESS')
+        if (_selectedFilter == 'Mở' && status != 'OPEN') {
           return false;
+        }
+        if (_selectedFilter == 'Chờ' && status != 'PENDING') {
+          return false;
+        }
+        if (_selectedFilter == 'Đang sửa' && status != 'IN_PROGRESS') {
+          return false;
+        }
       }
       return true;
     }).toList();
@@ -372,7 +417,7 @@ class _TicketListScreenState extends State<TicketListScreen> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
+              color: Colors.black.withAlpha((0.02 * 255).round()),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -394,7 +439,9 @@ class _TicketListScreenState extends State<TicketListScreen> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: _getIconColor(title).withOpacity(0.1),
+                      color: _getIconColor(
+                        title,
+                      ).withAlpha((0.1 * 255).round()),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(

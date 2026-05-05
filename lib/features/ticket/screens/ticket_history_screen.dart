@@ -64,10 +64,12 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _fetchClosedTickets(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting)
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
-          if (snapshot.hasError)
+          }
+          if (snapshot.hasError) {
             return Center(child: Text('Lỗi tải dữ liệu: ${snapshot.error}'));
+          }
 
           final tickets = snapshot.data ?? [];
 
@@ -142,7 +144,7 @@ class _TicketHistoryScreenState extends State<TicketHistoryScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withOpacity(0.1),
+                color: const Color(0xFF10B981).withAlpha((0.1*255).round()),
                 shape: BoxShape.circle,
               ),
               child: const Icon(

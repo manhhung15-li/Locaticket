@@ -37,10 +37,11 @@ dependencies:
   supabase_flutter: ^2.12.0
   flutter_dotenv: ^6.0.0
   mobile_scanner: ^7.2.0
-  google_generative_ai: ^0.4.7 # Thư viện Gemini API
+  google_generative_ai: ^0.4.7 
   image_picker: ^1.2.1
   qr_flutter: ^4.1.0
   permission_handler: ^12.0.1
+  app_links: ^7.0.0
   
 dev_dependencies:
   flutter_test:

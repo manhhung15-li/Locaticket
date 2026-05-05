@@ -150,17 +150,17 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       }
 
       _isTicketClosed = _currentStatus == 'CLOSED';
-      Navigator.pop(context);
+      if (mounted) Navigator.pop(context);
       _fetchComments();
-      ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Cập nhật thành công!'),
           backgroundColor: Colors.green,
         ),
       );
     } catch (e) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) Navigator.pop(context);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Lỗi: $e'), backgroundColor: Colors.red),
       );
     }
@@ -376,27 +376,54 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
             value: _currentStatus,
             items: const [
               DropdownMenuItem(value: 'OPEN', child: Text('Đang mở')),
+              DropdownMenuItem(value: 'PENDING', child: Text('Chờ tiếp nhận')),
               DropdownMenuItem(value: 'IN_PROGRESS', child: Text('Đang xử lý')),
+              DropdownMenuItem(value: 'RESOLVED', child: Text('Đã khắc phục')),
               DropdownMenuItem(value: 'CLOSED', child: Text('Hoàn thành')),
+              DropdownMenuItem(value: 'REJECTED', child: Text('Từ chối')),
             ],
             onChanged: (v) => setState(() => _currentStatus = v!),
           ),
+
           if (_canAssignTicket) ...[
             const SizedBox(height: 16),
+
+            //  NÚT HỦY PHÂN CÔNG
             DropdownButtonFormField<String?>(
               value: _handlerId,
               hint: const Text('Chọn kỹ thuật viên'),
-              items: _technicians
-                  .map(
-                    (t) => DropdownMenuItem(
-                      value: t['id'].toString(),
-                      child: Text(t['full_name']),
+              items: [
+                // 1. Tùy chọn đặc biệt để Hủy người phụ trách (Gắn value = null)
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text(
+                    'Bỏ phân công (Đưa về hàng đợi)',
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
                     ),
-                  )
-                  .toList(),
-              onChanged: (v) => setState(() => _handlerId = v),
+                  ),
+                ),
+                // 2. Rải danh sách các Kỹ thuật viên ra bên dưới
+                ..._technicians.map(
+                  (t) => DropdownMenuItem<String?>(
+                    value: t['id'].toString(),
+                    child: Text(t['full_name']),
+                  ),
+                ),
+              ],
+              onChanged: (v) {
+                setState(() {
+                  _handlerId = v;
+                  // Tiện ích tự động: Nếu Admin chọn "Bỏ phân công" thì tự gạt Trạng thái về lại "Đang mở" (OPEN)
+                  if (v == null) {
+                    _currentStatus = 'OPEN';
+                  }
+                });
+              },
             ),
           ],
+
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,

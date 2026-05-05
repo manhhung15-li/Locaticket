@@ -38,11 +38,13 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
     final desc = _descController.text.trim();
 
     if (inputAssetId.isEmpty || title.isEmpty || desc.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng nhập đầy đủ Mã tài sản, tiêu đề và mô tả!'),
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vui lòng nhập đầy đủ Mã tài sản, tiêu đề và mô tả!'),
+          ),
+        );
+      }
       return;
     }
 
@@ -89,6 +91,7 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
       }
       // Nếu không tìm thấy máy nào có mã này
       if (assetData == null) {
+        if (!mounted) return;
         Navigator.pop(context); // Tắt vòng xoay loading
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -114,6 +117,7 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
         'status': 'OPEN', // Mặc định là Đang mở
       });
 
+      if (!mounted) return;
       Navigator.pop(context); //  Tắt vòng xoay loading
 
       // Hiện thông báo thành công
@@ -122,10 +126,12 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
       );
       Navigator.pop(context, true);
     } catch (e) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+      }
     }
   }
 
@@ -205,7 +211,7 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _selectedPriority,
+              initialValue: _selectedPriority,
               decoration: InputDecoration(
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),

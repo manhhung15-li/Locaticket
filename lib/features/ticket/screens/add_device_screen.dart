@@ -33,11 +33,13 @@ class _AddDeviceScreenState extends State<AddDeviceScreen> {
 
     // Kiểm tra không để trống
     if (name.isEmpty || location.isEmpty || qrData.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng nhập đầy đủ tên, vị trí và mã thiết bị!'),
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Vui lòng nhập đầy đủ tên, vị trí và mã thiết bị!'),
+          ),
+        );
+      }
       return;
     }
 
@@ -67,9 +69,11 @@ class _AddDeviceScreenState extends State<AddDeviceScreen> {
       }
     } catch (e) {
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi khi tạo thiết bị: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi khi tạo thiết bị: $e')),
+        );
+      }
     }
   }
 
@@ -137,8 +141,10 @@ class _AddDeviceScreenState extends State<AddDeviceScreen> {
             width: double.infinity,
             child: FilledButton(
               onPressed: () {
-                Navigator.pop(context); // Tắt Dialog
-                Navigator.pop(context); // Quay về màn Admin Console
+                if (mounted) {
+                  Navigator.pop(context); // Tắt Dialog
+                  Navigator.pop(context); // Quay về màn Admin Console
+                }
               },
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF2563EB),
@@ -235,7 +241,7 @@ class _AddDeviceScreenState extends State<AddDeviceScreen> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              value: _selectedCategory,
+              initialValue: _selectedCategory,
               decoration: InputDecoration(
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),

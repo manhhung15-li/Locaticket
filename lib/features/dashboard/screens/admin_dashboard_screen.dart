@@ -22,29 +22,50 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<Map<String, dynamic>> _fetchDashboardData() async {
     final userId = supabase.auth.currentUser!.id;
 
-    // 1. Lấy Role VÀ TÊN (full_name)
+    // 1. Lấy Role, TÊN (full_name) VÀ CẢ workspace_id
     final profileData = await supabase
         .from('profiles')
-        .select('role, full_name')
+        .select('role, full_name, workspace_id') // Đã thêm workspace_id vào đây
         .eq('id', userId)
         .maybeSingle();
 
     final role = profileData?['role']?.toString().toUpperCase() ?? 'ADMIN';
     final fullName = profileData?['full_name']?.toString() ?? 'Quản trị viên';
+    
+    // Đã sửa 'profile' thành 'profileData'
+    final currentWorkspaceId = profileData?['workspace_id']; 
 
-    // 2. Lấy dữ liệu Phiếu
+    // Kiểm tra an toàn: Nếu user chưa có công ty, trả về danh sách rỗng để tránh lỗi Crash App
+    if (currentWorkspaceId == null) {
+      return {
+        'role': role,
+        'fullName': fullName,
+        'tickets': [],
+        'pendingUsers': [],
+        'assets': [],
+      };
+    }
+
+    // 2. Lấy dữ liệu Phiếu (Chỉ lấy vé của CÔNG TY HIỆN TẠI)
     final tickets = await supabase
         .from('tickets')
         .select()
-        .order('created_at', ascending: false);
+        .eq('workspace_id', currentWorkspaceId) // Đưa eq lên trước cho đúng logic nối chuỗi
+        .order('created_at', ascending: false); // Đã bỏ dấu chấm phẩy (;) dư thừa
 
+    // 3. Lấy danh sách user chờ duyệt (Chỉ của CÔNG TY HIỆN TẠI)
     final pendingUsers = await supabase
         .from('profiles')
         .select()
-        .eq('role', 'USER');
+        .eq('role', 'USER')
+        .eq('workspace_id', currentWorkspaceId); // Bổ sung bộ lọc công ty
 
-    // 4. Lấy danh sách thiết bị
-    final assets = await supabase.from('assets').select().limit(3);
+    // 4. Lấy danh sách thiết bị (Chỉ của CÔNG TY HIỆN TẠI)
+    final assets = await supabase
+        .from('assets')
+        .select()
+        .eq('workspace_id', currentWorkspaceId) // Bổ sung bộ lọc công ty
+        .limit(3);
 
     return {
       'role': role,
@@ -64,19 +85,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     try {
       await supabase
           .from('profiles')
-          .update({'role': newRole})
+          .update({
+            'role': newRole,
+            'is_active': true, // Bật active khi được duyệt
+          })
           .eq('id', userId);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Đã cấp quyền $newRole thành công!'),
           backgroundColor: Colors.green,
         ),
       );
-      _refreshData(); // Làm mới lại danh sách sau khi duyệt
+      _refreshData();
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+      }
     }
   }
 
@@ -115,12 +142,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       body: FutureBuilder<Map<String, dynamic>>(
         future: _fetchDashboardData(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting)
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(color: Color(0xFF2563EB)),
             );
-          if (snapshot.hasError)
+          }
+          if (snapshot.hasError) {
             return Center(child: Text('Lỗi tải dữ liệu: ${snapshot.error}'));
+          }
 
           final data = snapshot.data!;
           final role = data['role'] as String;
@@ -146,8 +175,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
           final now = DateTime.now();
           final overdue = tickets.where((t) {
-            if (t['status'] == 'CLOSED' || t['created_at'] == null)
+            if (t['status'] == 'CLOSED' || t['created_at'] == null) {
               return false;
+            }
             return now.difference(DateTime.parse(t['created_at'])).inHours > 24;
           }).length;
           final listUrgentTickets = tickets
@@ -156,15 +186,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               )
               .toList();
           final listOverdueTickets = tickets.where((t) {
-            if (t['status'] == 'CLOSED' || t['created_at'] == null)
+            if (t['status'] == 'CLOSED' || t['created_at'] == null) {
               return false;
+            }
             return now.difference(DateTime.parse(t['created_at'])).inHours > 24;
           }).toList();
           final recentTickets = tickets.take(5).toList();
 
           // Dịch Role sang Tiếng Việt cho đẹp
           String roleDisplay = 'Quản lý';
-          if (role == 'ADMIN') roleDisplay = 'Quản trị viên';
+          if (role == 'ADMIN') {
+            roleDisplay = 'Quản trị viên';
+          }
 
           return RefreshIndicator(
             onRefresh: _refreshData,
@@ -195,7 +228,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF3B82F6).withOpacity(0.1),
+                      color: const Color(0xFF3B82F6).withAlpha((0.1*255).round()),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -415,10 +448,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ),
                       ),
                     )
-                  else
-                    ...recentTickets
-                        .map((ticket) => _buildRecentTicketCard(ticket))
-                        .toList(),
+                  else ...recentTickets.map((ticket) => _buildRecentTicketCard(ticket)),
 
                   const SizedBox(height: 80),
                 ],
@@ -468,7 +498,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2563EB).withOpacity(0.3),
+              color: const Color(0xFF2563EB).withAlpha((0.3*255).round()),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -641,7 +671,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               leading: const Icon(Icons.support_agent, color: Colors.blue),
               title: const Text('Nhân viên (STAFF)'),
               onTap: () {
-                Navigator.pop(context);
+                if (mounted) {
+                  Navigator.pop(context);
+                }
                 _approveUser(userId, 'STAFF');
               },
             ),
@@ -649,7 +681,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               leading: const Icon(Icons.build_rounded, color: Colors.orange),
               title: const Text('Kỹ thuật viên (HANDLER)'),
               onTap: () {
-                Navigator.pop(context);
+                if (mounted) {
+                  Navigator.pop(context);
+                }
                 _approveUser(userId, 'HANDLER');
               },
             ),
@@ -657,7 +691,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               leading: const Icon(Icons.pie_chart, color: Colors.green),
               title: const Text('Quản lý (MANAGER)'),
               onTap: () {
-                Navigator.pop(context);
+                if (mounted) {
+                  Navigator.pop(context);
+                }
                 _approveUser(userId, 'MANAGER');
               },
             ),
@@ -818,7 +854,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         border: Border.all(color: const Color(0xFFE5E7EB)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withAlpha((0.02*255).round()),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -919,7 +955,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: textColor.withOpacity(0.2)),
+          border: Border.all(color: textColor.withAlpha((0.2*255).round())),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -935,7 +971,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: textColor.withOpacity(0.1),
+                      color: textColor.withAlpha((0.1*255).round()),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -963,7 +999,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               title,
               style: TextStyle(
                 fontSize: 13,
-                color: textColor.withOpacity(0.8),
+                color: textColor.withAlpha((0.8*255).round()),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -987,7 +1023,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         border: Border.all(color: const Color(0xFFE5E7EB)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withAlpha((0.02*255).round()),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -1047,7 +1083,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.1),
+                color: statusColor.withAlpha((0.1*255).round()),
                 shape: BoxShape.circle,
               ),
               child: Icon(

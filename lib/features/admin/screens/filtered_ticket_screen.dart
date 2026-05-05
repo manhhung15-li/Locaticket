@@ -38,7 +38,7 @@ class FilteredTicketScreen extends StatelessWidget {
           ),
         ),
         elevation: 1,
-        shadowColor: Colors.black.withOpacity(0.1),
+        shadowColor: Colors.black.withAlpha((0.1*255).round()),
       ),
       body: tickets.isEmpty
           ? const Center(
@@ -64,10 +64,12 @@ class FilteredTicketScreen extends StatelessWidget {
                 Color statusColor = const Color(
                   0xFF3B82F6,
                 ); // OPEN - Xanh dương
-                if (status == 'IN_PROGRESS')
+                if (status == 'IN_PROGRESS') {
                   statusColor = const Color(0xFFF59E0B); // Đang xử lý - Cam
-                if (status == 'CLOSED')
+                }
+                if (status == 'CLOSED') {
                   statusColor = const Color(0xFF10B981); // Đã xong - Xanh lá
+                }
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),
@@ -84,7 +86,7 @@ class FilteredTicketScreen extends StatelessWidget {
                     leading: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.1),
+                        color: statusColor.withAlpha((0.1*255).round()),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(

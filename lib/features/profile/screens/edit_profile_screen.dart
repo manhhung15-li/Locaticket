@@ -81,7 +81,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     style: TextStyle(fontWeight: FontWeight.w500),
                   ),
                   onTap: () {
-                    Navigator.pop(context); // Đóng bảng
+                    if (mounted) {
+                      Navigator.pop(context); // Đóng bảng
+                    }
                     _pickImage(ImageSource.camera); // Gọi hàm mở Camera
                   },
                 ),
@@ -102,7 +104,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     style: TextStyle(fontWeight: FontWeight.w500),
                   ),
                   onTap: () {
-                    Navigator.pop(context); // Đóng bảng
+                    if (mounted) {
+                      Navigator.pop(context); // Đóng bảng
+                    }
                     _pickImage(ImageSource.gallery); // Gọi hàm mở Thư viện
                   },
                 ),
@@ -207,7 +211,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ).showSnackBar(SnackBar(content: Text('Lỗi khi lưu: $e')));
       }
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
     }
   }
 

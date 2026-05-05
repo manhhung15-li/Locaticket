@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../auth/screens/login_screen.dart'; // Đảm bảo đường dẫn này trỏ đúng tới trang Đăng nhập của bạn
+import '../../auth/screens/login_screen.dart';
+import '../../auth/screens/change_password_screen.dart';
 import '../../profile/screens/edit_profile_screen.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -84,6 +85,7 @@ class _AccountScreenState extends State<AccountScreen> {
       ),
     );
 
+    if (!mounted) return;
     if (confirm != true) return;
 
     // Thực hiện đăng xuất
@@ -95,20 +97,24 @@ class _AccountScreenState extends State<AccountScreen> {
       );
 
       await supabase.auth.signOut();
-
       if (mounted) {
+        Navigator.pop(context); // close loading dialog
         // Xóa hết ngăn xếp màn hình và đẩy về trang Login
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (context) => const LoginScreen()),
           (route) => false,
         );
+      } else {
+        return;
       }
     } catch (e) {
-      if (mounted) Navigator.pop(context); // Tắt loading
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Lỗi đăng xuất: $e')));
+      if (mounted) {
+        Navigator.pop(context); // Tắt loading
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Lỗi đăng xuất: $e')));
+      }
     }
   }
 
@@ -243,7 +249,14 @@ class _AccountScreenState extends State<AccountScreen> {
                   _buildMenuTile(
                     icon: Icons.shield_outlined,
                     title: 'Đổi mật khẩu',
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const ChangePasswordScreen(),
+                        ),
+                      );
+                    },
                   ),
                   _buildMenuTile(
                     icon: Icons.language_rounded,

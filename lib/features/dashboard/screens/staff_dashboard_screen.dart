@@ -226,7 +226,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF1546A0).withOpacity(0.3),
+              color: const Color(0xFF1546A0).withAlpha((0.3*255).round()),
               blurRadius: 20,
               offset: const Offset(0, 10),
             ),
@@ -237,7 +237,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.1),
+                color: Colors.white.withAlpha((0.1*255).round()),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -260,7 +260,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             Text(
               'Báo lỗi thiết bị tức thì',
               style: TextStyle(
-                color: Colors.white.withOpacity(0.8),
+                color: Colors.white.withAlpha((0.8*255).round()),
                 fontSize: 14,
               ),
             ),
@@ -324,7 +324,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: const Color(0xFFF3F4F6).withOpacity(0.5),
+          color: const Color(0xFFF3F4F6).withAlpha((0.5*255).round()),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
@@ -406,7 +406,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             ),
           )
         else
-          ..._recentTickets.map((ticket) => _buildTicketItem(ticket)).toList(),
+          ..._recentTickets.map((ticket) => _buildTicketItem(ticket)),
       ],
     );
   }
@@ -438,7 +438,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withAlpha((0.02*255).round()),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),

@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:locaticket/features/dashboard/screens/account_screen.dart';
+import 'package:locaticket/features/dashboard/screens/super_admin_dashboard_screen.dart';
+import 'package:locaticket/features/dashboard/screens/super_admin_system_config_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../dashboard/screens/staff_dashboard_screen.dart'; // Giao diện nút QR cho Nhân viên
+import '../../dashboard/screens/account_screen.dart';
+import '../../dashboard/screens/staff_dashboard_screen.dart';
 import '../../dashboard/screens/handler_dashboard_screen.dart';
-import '../../ticket/screens/ticket_list_screen.dart'; // Danh sách phiếu
-import '../../report/screens/report_screen.dart'; // Báo cáo
 import '../../dashboard/screens/admin_dashboard_screen.dart';
+import '../../dashboard/screens/manager_dashboard_screen.dart';
+import '../../ticket/screens/ticket_list_screen.dart';
+import '../../report/screens/report_screen.dart';
+import '../../../services/locked_workspace_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -30,22 +34,61 @@ class _MainScreenState extends State<MainScreen> {
     _fetchUserRoleAndSetupNav();
   }
 
-  // Hàm  gọi lên Supabase để xem User đang đăng nhập có Role là gì
+  // Hàm gọi lên Supabase để xem User đang đăng nhập có Role là gì
   Future<void> _fetchUserRoleAndSetupNav() async {
     try {
       final userId = supabase.auth.currentUser!.id;
-      final response = await supabase
+
+      // Kéo về Role và Workspace ID của người dùng
+      final profileResponse = await supabase
           .from('profiles')
-          .select('role')
+          .select('role, workspace_id')
           .eq('id', userId)
           .maybeSingle();
 
-      if (response != null && response['role'] != null) {
-        _userRole = response['role'].toString().toUpperCase();
+      if (profileResponse != null) {
+        if (profileResponse['role'] != null) {
+          _userRole = profileResponse['role'].toString().toUpperCase();
+        }
+
+        final workspaceId = profileResponse['workspace_id'];
+
+        // --- TRẠM KIỂM SOÁT "KHÓA CÔNG TY" ---
+        // Nếu không phải SUPER_ADMIN và có workspace_id, ta đi kiểm tra xem công ty đó còn sống không
+        if (_userRole != 'SUPER_ADMIN' && workspaceId != null) {
+          final workspaceResponse = await supabase
+              .from('workspaces')
+              .select('name, is_active')
+              .eq('id', workspaceId)
+              .maybeSingle();
+
+          if (workspaceResponse != null) {
+            final bool isActive = workspaceResponse['is_active'] ?? true;
+
+            // NẾU CÔNG TY BỊ KHÓA -> BẺ LÁI SANG MÀN HÌNH LOCKED!
+            if (!isActive) {
+              final companyName =
+                  workspaceResponse['name'] ?? 'Công ty của bạn';
+
+              if (mounted) {
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        LockedWorkspaceScreen(companyName: companyName),
+                  ),
+                );
+                return; // Dừng luôn hàm, không chạy xuống phần _setupNavigation() nữa
+              }
+            }
+          }
+        }
+        // --- KẾT THÚC TRẠM KIỂM SOÁT ---
       }
     } catch (e) {
-      debugPrint('Lỗi lấy quyền: $e');
+      debugPrint('Lỗi lấy quyền hoặc kiểm tra khóa công ty: $e');
     } finally {
+      // Chỉ setup Navigation nếu đoạn code trên chưa bị return (nghĩa là công ty còn hoạt động)
       _setupNavigation();
     }
   }
@@ -57,7 +100,7 @@ class _MainScreenState extends State<MainScreen> {
         _navItems = const [
           BottomNavigationBarItem(
             icon: Icon(Icons.business_rounded),
-            label: 'Workspaces',
+            label: 'Nền tảng',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.settings_system_daydream),
@@ -69,16 +112,40 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ];
         _screens = [
-          const Scaffold(
-            body: Center(child: Text('Màn hình Quản lý Workspaces')),
+          const SuperAdminDashboardScreen(),
+          const SuperAdminSystemConfigScreen(),
+          const AccountScreen(),
+        ];
+        break;
+
+      case 'MANAGER':
+        _navItems = const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.dashboard_rounded),
+            label: 'Tổng quan',
           ),
-          const Scaffold(body: Center(child: Text('Màn hình Hệ thống'))),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.assignment_rounded),
+            label: 'Phiếu',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.bar_chart_rounded),
+            label: 'Báo cáo',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person_rounded),
+            label: 'Tài khoản',
+          ),
+        ];
+        _screens = [
+          const ManagerDashboardScreen(),
+          const TicketListScreen(),
+          const ReportScreen(),
           const AccountScreen(),
         ];
         break;
 
       case 'ADMIN':
-      case 'MANAGER':
         _navItems = const [
           BottomNavigationBarItem(
             icon: Icon(Icons.dashboard_rounded),
@@ -106,12 +173,11 @@ class _MainScreenState extends State<MainScreen> {
         break;
 
       case 'HANDLER':
-        // Cập nhật giao diện thanh điều hướng cho Kỹ thuật viên
         _navItems = const [
           BottomNavigationBarItem(
             icon: Icon(Icons.home_filled),
             label: 'Trang chủ',
-          ), // Thay đổi icon thành ngôi nhà
+          ),
           BottomNavigationBarItem(
             icon: Icon(Icons.receipt_long_rounded),
             label: 'Việc của tôi',
@@ -122,7 +188,6 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ];
         _screens = [
-          // GỌI TRANG HANDLER DASHBOARD
           HandlerDashboardScreen(
             onSwitchTab: (index) {
               setState(() {
@@ -136,7 +201,6 @@ class _MainScreenState extends State<MainScreen> {
         break;
 
       case 'STAFF':
-        // Nhân viên bình thường sẽ thấy nút Báo sự cố
         _navItems = const [
           BottomNavigationBarItem(
             icon: Icon(Icons.home_filled),
@@ -163,11 +227,11 @@ class _MainScreenState extends State<MainScreen> {
               });
             },
           ),
-          const TicketListScreen(), // Trang danh sách phiếu của nhân viên
+          const TicketListScreen(),
           const Scaffold(
             body: Center(child: Text('Màn hình Hướng dẫn/Hỗ trợ')),
           ),
-          const AccountScreen(), // Trang tài khoản
+          const AccountScreen(),
         ];
         break;
     }
@@ -179,7 +243,6 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Hiển thị vòng xoay trong 1-2 giây đầu tiên để chờ lấy Role từ Supabase
     if (_isLoading) {
       return const Scaffold(
         backgroundColor: Colors.white,
@@ -194,7 +257,7 @@ class _MainScreenState extends State<MainScreen> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
-        type: BottomNavigationBarType.fixed, // Giữ icon không bị co rút
+        type: BottomNavigationBarType.fixed,
         selectedItemColor: const Color(0xFF2563EB),
         unselectedItemColor: Colors.grey.shade400,
         showUnselectedLabels: true,
